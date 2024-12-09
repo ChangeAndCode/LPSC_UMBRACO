@@ -1,0 +1,75 @@
+# Root level ignores
+.DS_Store
+*.pem
+.env*
+.vercel
+
+# Next.js specific
+lpsc-front/.next/
+lpsc-front/out/
+lpsc-front/build/
+lpsc-front/node_modules/
+lpsc-front/.pnp
+lpsc-front/.pnp.*
+lpsc-front/.yarn/*
+!lpsc-front/.yarn/patches
+!lpsc-front/.yarn/plugins
+!lpsc-front/.yarn/releases
+!lpsc-front/.yarn/versions
+lpsc-front/coverage/
+lpsc-front/npm-debug.log*
+lpsc-front/yarn-debug.log*
+lpsc-front/yarn-error.log*
+lpsc-front/*.tsbuildinfo
+lpsc-front/next-env.d.ts
+
+# Umbraco specific
+umbraco/Data/*
+umbraco/umbraco/Data/TEMP/
+umbraco/umbraco/Data/*.sqlite.db
+umbraco/umbraco/Data/*.sqlite.db-shm
+umbraco/umbraco/Data/*.sqlite.db-wal
+umbraco/umbraco/Logs/
+umbraco/wwwroot/media/
+umbraco/umbraco/Data/CreatedPackages/
+
+# .NET specific
+[Dd]ebug/
+[Dd]ebugPublic/
+[Rr]elease/
+[Rr]eleases/
+x64/
+x86/
+[Ww][Ii][Nn]32/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+bld/
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+
+# Visual Studio / VS Code
+.vs/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.userprefs
+
+# Testing
+[Tt]est[Rr]esult*/
+[Bb]uild[Ll]og.*
+TestResult.xml
+nunit-*.xml
+
+# NuGet
+*.nupkg
+*.snupkg
+**/[Pp]ackages/*
+!**/[Pp]ackages/build/
