@@ -68,9 +68,14 @@ Umbraco will be available at `http://localhost:[PORT]`
 
 This repository comes with pre-configured `.gitignore` and `.gitattributes` files suited for a Next.js + Umbraco monorepo. The `.gitattributes` file ensures proper line endings and text file handling across different operating systems.
 
-## Contributing
+## Environment Variables
 
-1. Create a new branch for your feature: `git checkout -b feature/your-feature-name`
-2. Make your changes
-3. Push to your branch: `git push origin feature/your-feature-name`
-4. Create a Pull Request
+The Next.js application relies on several environment variables to function correctly. These variables should be defined in a `.env.local` file in the root of the frontend directory.
+
+### Required Variables
+
+- `NEXT_PUBLIC_BASE_URL`: The base URL of the Next.js application. Typically, this is set to `http://localhost:3000` during development. Relative routes do not work.
+- `UMBRACO_API_URL`: The URL of the Umbraco API endpoint.
+- `UMBRACO_API_KEY`: The API key used to authenticate requests to the Umbraco API.
+
+Ensure these variables are set before starting the development server.
