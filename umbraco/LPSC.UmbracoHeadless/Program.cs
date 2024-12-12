@@ -16,7 +16,6 @@ builder.Services.AddCors(options =>
 
 builder.CreateUmbracoBuilder()
     .AddBackOffice()
-    .AddWebsite()
     .AddDeliveryApi()  // Enable Delivery API for headless
     .AddComposers()
     .Build();
@@ -32,13 +31,11 @@ app.UseUmbraco()
     .WithMiddleware(u =>
     {
         u.UseBackOffice();
-        u.UseWebsite();
     })
     .WithEndpoints(u =>
     {
         u.UseInstallerEndpoints();
         u.UseBackOfficeEndpoints();
-        u.UseWebsiteEndpoints();
     });
 
 await app.RunAsync();

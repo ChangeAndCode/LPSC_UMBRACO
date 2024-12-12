@@ -5,7 +5,7 @@ import { UmbracoApi } from '@/lib/api'
 // Need to use Server Components for initial data fetching
 export default async function Home() {
   try {
-    const content = await UmbracoApi.getContent('home')
+    const content = await UmbracoApi.getContent('')
     
     return <Content content={content} />
   } catch (error) {
