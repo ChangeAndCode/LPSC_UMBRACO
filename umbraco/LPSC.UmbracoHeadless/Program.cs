@@ -16,6 +16,7 @@ builder.Services.AddCors(options =>
         });
 });
 builder.Services.AddScoped<IEmailService, EmailService>();
+builder.Services.AddSingleton<IEmailTemplateFactory, EmailTemplateFactory>();
 builder.CreateUmbracoBuilder()
     .AddBackOffice()
     .AddDeliveryApi()  // Enable Delivery API for headless
