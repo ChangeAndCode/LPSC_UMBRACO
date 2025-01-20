@@ -1,4 +1,6 @@
 // Program.cs
+using LPSC.Services;
+
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
 // Add CORS before Umbraco setup
@@ -13,7 +15,8 @@ builder.Services.AddCors(options =>
                    .AllowCredentials();
         });
 });
-
+builder.Services.AddScoped<IEmailService, EmailService>();
+builder.Services.AddSingleton<IEmailTemplateFactory, EmailTemplateFactory>();
 builder.CreateUmbracoBuilder()
     .AddBackOffice()
     .AddDeliveryApi()  // Enable Delivery API for headless
