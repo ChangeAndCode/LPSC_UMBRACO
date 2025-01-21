@@ -3,18 +3,23 @@ using LPSC.Services;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
+// Get CORS configuration from appsettings.json
+var corsOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>();
+var corsPolicyName = builder.Configuration.GetValue<string>("Cors:PolicyName") ?? "DefaultPolicy";
+
 // Add CORS before Umbraco setup
 builder.Services.AddCors(options =>
 {
-    options.AddPolicy("AllowNextJS",
+    options.AddPolicy(corsPolicyName,
         builder =>
         {
-            builder.WithOrigins("http://localhost:3000") // Your Next.js development URL
+            builder.WithOrigins(corsOrigins)
                    .AllowAnyMethod()
                    .AllowAnyHeader()
                    .AllowCredentials();
         });
 });
+
 builder.Services.AddScoped<IEmailService, EmailService>();
 builder.Services.AddSingleton<IEmailTemplateFactory, EmailTemplateFactory>();
 builder.CreateUmbracoBuilder()
@@ -28,7 +33,7 @@ WebApplication app = builder.Build();
 await app.BootUmbracoAsync();
 
 // Add CORS middleware before Umbraco middleware
-app.UseCors("AllowNextJS");
+app.UseCors(corsPolicyName);
 
 app.UseUmbraco()
     .WithMiddleware(u =>
