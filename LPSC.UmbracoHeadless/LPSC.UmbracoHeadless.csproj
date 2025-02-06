@@ -11,8 +11,8 @@
     </Content>
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="Umbraco.Cms" Version="13.5.2" />
-    <PackageReference Include="Umbraco.Cms.Api.Delivery" Version="13.5.2" />
+    <PackageReference Include="Umbraco.Cms" Version="13.6.0" />
+    <PackageReference Include="Umbraco.Cms.Api.Delivery" Version="13.6.0" />
     <PackageReference Include="usync" Version="13.0.0" />
   </ItemGroup>
 
