@@ -18,6 +18,18 @@ public class EmailController : ControllerBase
         _logger = logger;
     }
 
+     /// <summary>
+    /// Sends an email using the specified template and data
+    /// </summary>
+    /// <remarks>
+    /// For contact forms, the required fields in templateData are:
+    /// - name: The full name of the contact
+    /// - email: The contact's email address
+    /// - phone: The contact's phone number
+    /// 
+    /// Any additional fields will be included in the email template.
+    /// Go to Readme.md for more details
+    /// </remarks>
     [HttpPost]
     public async Task<IActionResult> SendEmail([FromBody] EmailRequest request)
     {

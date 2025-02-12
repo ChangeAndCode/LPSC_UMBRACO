@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Microsoft.Extensions.DependencyInjection;
 using LPSC.Models;
 using LPSC.Models.EmailTemplates;
 
@@ -34,32 +33,58 @@ public class EmailTemplateFactory : IEmailTemplateFactory
     {
         try
         {
-            // Convert dictionary to JSON then to strongly typed object
-            var jsonElement = JsonSerializer.SerializeToElement(data);
-            var formData = jsonElement.Deserialize<ContactFormData>(new JsonSerializerOptions 
-            { 
-                PropertyNameCaseInsensitive = true 
-            });
-
-            if (formData == null)
+            var formData = new ContactFormData();
+            
+            // Process all fields into the Fields dictionary
+            foreach (var item in data)
             {
-                throw new ArgumentException("Failed to deserialize form data");
+                if (item.Value is JsonElement jsonElement)
+                {
+                    switch (jsonElement.ValueKind)
+                    {
+                        case JsonValueKind.String:
+                            formData.Fields[item.Key] = jsonElement.GetString() ?? string.Empty;
+                            break;
+                        case JsonValueKind.Number:
+                            formData.Fields[item.Key] = jsonElement.GetRawText();
+                            break;
+                        case JsonValueKind.True:
+                        case JsonValueKind.False:
+                            formData.Fields[item.Key] = jsonElement.GetBoolean().ToString();
+                            break;
+                        case JsonValueKind.Object:
+                            formData.Metadata[item.Key] = jsonElement.Deserialize<Dictionary<string, object>>()!;
+                            break;
+                        case JsonValueKind.Array:
+                            formData.Fields[item.Key] = string.Join(", ", 
+                                jsonElement.Deserialize<string[]>() ?? Array.Empty<string>());
+                            break;
+                    }
+                }
+                else if (item.Value != null)
+                {
+                    formData.Fields[item.Key] = item.Value.ToString() ?? string.Empty;
+                }
+            }
+
+            // Only validate the core required fields
+            var requiredFields = new[] { "name", "email", "phone" };
+            var missingFields = requiredFields
+                .Where(field => !formData.Fields.ContainsKey(field.ToLower()))
+                .ToList();
+
+            if (missingFields.Any())
+            {
+                throw new ArgumentException(
+                    $"Missing required fields: {string.Join(", ", missingFields)}"
+                );
             }
 
             return new ContactFormEmailTemplate(formData, _environment);
         }
-        catch (Exception ex) when (ex is JsonException || ex is ArgumentNullException)
+        catch (Exception ex) when (ex is not ArgumentException)
         {
-            var missingFields = new List<string>();
-            
-            if (!data.ContainsKey("name")) missingFields.Add("name");
-            if (!data.ContainsKey("email")) missingFields.Add("email");
-            if (!data.ContainsKey("phone")) missingFields.Add("phone");
-            
-            throw new ArgumentException(
-                $"Invalid contact form data. Missing required fields: {string.Join(", ", missingFields)}", 
-                ex
-            );
+            throw new ArgumentException("Failed to process form data", ex);
         }
     }
 }
