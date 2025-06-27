@@ -1,0 +1,20 @@
+﻿{
+    "dashboards":  [
+        {
+            "alias": "reviewEvents",
+            "view":  "/App_Plugins/ValidateDashboard/validatePage.html",
+            "sections":  [ "content" ],
+            "weight": -10,
+            "access": [
+                { "deny": "translator" },
+                { "grant": "admin" }
+            ]
+        }
+    ],
+    "javascript": [
+        /*javascript files listed here*/
+    ],
+    "css": [
+        "~/App_Plugins/ValidateDashboard/validateStyles.css"
+    ]
+}

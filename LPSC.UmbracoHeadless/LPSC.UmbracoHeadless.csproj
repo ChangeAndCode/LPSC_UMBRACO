@@ -10,6 +10,14 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>
+<ItemGroup>
+  <Content Include="App_Plugins\ValidateDashboard\Lang\es-US.xml" />
+  <Content Include="App_Plugins\ValidateDashboard\validatePage.html" />
+  <Content Include="App_Plugins\ValidateDashboard\validateStyles.css" />
+</ItemGroup>
+<ItemGroup>
+  <None Include="App_Plugins\ValidateDashboard\package.manifest" />
+</ItemGroup>
   <ItemGroup>
     <PackageReference Include="Swashbuckle.AspNetCore.Annotations" Version="7.2.0" />
     <PackageReference Include="Umbraco.Cms" Version="13.6.0" />
