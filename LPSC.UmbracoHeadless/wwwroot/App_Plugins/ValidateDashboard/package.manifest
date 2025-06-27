@@ -1,0 +1,16 @@
+﻿{
+  "dashboards": [
+    {
+      "alias": "validateEvents",
+      "view": "/App_Plugins/ValidateDashboard/validatePage.html",
+      "sections": [ "content" ],
+      "weight": 10
+    }
+  ],
+  "javascript": [
+    "/App_Plugins/ValidateDashboard/validate.controller.js"
+  ],
+  "css": [
+    "/App_Plugins/ValidateDashboard/validateStyles.css"
+  ]
+}
