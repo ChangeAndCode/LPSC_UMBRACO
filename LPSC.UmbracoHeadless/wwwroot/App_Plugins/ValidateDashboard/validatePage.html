@@ -1,0 +1,81 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>Eventos por Validar</title>
+    <link rel="stylesheet" href="./validateStyles.css" />
+</head>
+<body>
+    <div ng-controller="ValidateDashboardController as vm">
+        <div class="container">
+            <h1 class="main-heading">Eventos por Validar</h1>
+            <table class="events-table">
+                <thead>
+                    <tr style="
+                            height: 2.5rem; 
+                            background-color: #015AE2; 
+                            color: white;">
+                        <th style="width:20%;">Título</th>
+                        <th style="width:20%;">Descripción</th>
+                        <th style="width:15%;">Fechas</th>
+                        <th>Categoría</th>
+                        <th>Imagen</th>
+                        <th>Acción</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr ng-repeat="event in vm.events">
+                        <td style="
+                            width: 20%;
+                            max-width: 20%;
+                            text-align: left;
+                            align-items: center;
+                            word-wrap: break-word;
+                            padding: 1rem;">
+                            {{ event.name }}
+                        </td>
+                        <td style="
+                            width: 20%;
+                            max-width: 20%;
+                            text-align: justify;
+                            vertical-align: top;
+                            word-wrap: break-word;
+                            padding: 1rem;">
+                            {{ event.description }}
+                        </td>
+                        <td style="
+                            vertical-align: center;
+                            padding: 1rem;">
+                            <strong>Inicio:</strong> {{ event.start_date }}<br />
+                            <strong>Fin:</strong> {{ event.end_date || 'N/A' }}
+                        </td>
+                        <td>
+                            <span class="center-flex">
+                                {{ event.category || 'N/A' }}
+                            </span>
+                        </td>
+
+                        <td>
+                            <span class="center-flex">
+                                <img ng-if="event.url_image" ng-src="{{ event.url_image }}" class="event-image" />
+                                <span ng-if="!event.url_image">N/A</span>
+                            </span>
+                        </td>
+
+                        <td>
+                            <span class="center-flex">
+                                <button ng-click="vm.toggleStatus(event)"
+                                        class="action-button"
+                                        ng-class="{ 'inactive': event.status === 'active', 'active': event.status !== 'active' }">
+                                    {{ event.status === 'active' ? 'Desactivar' : 'Activar' }}
+                                </button>
+                            </span>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</body>
+</html>

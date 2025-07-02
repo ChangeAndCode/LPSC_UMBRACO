@@ -10,6 +10,10 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>
+<ItemGroup>
+  <None Include="wwwroot\App_Plugins\ValidateDashboard\package.manifest" />
+  <None Include="wwwroot\App_Plugins\ValidateDashboard\validate.controller.js" />
+</ItemGroup>
   <ItemGroup>
     <PackageReference Include="Swashbuckle.AspNetCore.Annotations" Version="7.2.0" />
     <PackageReference Include="Umbraco.Cms" Version="13.6.0" />
