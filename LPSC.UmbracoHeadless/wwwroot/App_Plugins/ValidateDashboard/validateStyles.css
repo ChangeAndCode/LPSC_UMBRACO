@@ -1,19 +1,19 @@
 ﻿/* validateStyles.css */
 body {
     font-family: sans-serif;
-    background-color: #f9fafb;
     margin: 0;
     padding: 0;
 }
 
 .container {
-    padding: 1.5rem;
+    width: 100%;
 }
 
 .main-heading {
     font-size: 1.5rem;
     font-weight: bold;
     margin-bottom: 1rem;
+    color: #015AE2;
 }
 
 .events-table {
@@ -22,17 +22,15 @@ body {
 }
 
 .table-header {
-    background-color: #e5e7eb;
+    width: 20%;
+    height: 2.5rem;
+    background-color: #015AE2;
+    color: white;
 }
 
 .table-cell {
-    border: 1px solid #d1d5db;
-    padding: 0.5rem;
-    text-align: left;
-}
-
-.event-row {
-    font-family: Arial, sans-serif;
+    padding: 1rem;
+    color: red;
 }
 
 .date-block {
@@ -75,8 +73,17 @@ body {
 
     .action-button.active {
         background-color: #16a34a; /* green-600 */
+        border: none;
     }
 
     .action-button.inactive {
         background-color: #ef4444; /* red-500 */
     }
+
+.center-flex {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100%;
+    width: 100%;
+}
