@@ -70,12 +70,17 @@
                                     {{ event.status === 'active' ? 'Desactivar' : 'Activar' }}
                                 </button>
                             </span>
+                            <span class="center-flex">
+                                <button ng-click="vm.deleteEvent(event)"
+                                        class="delete-button">
+                                    Eliminar
+                                </button>
+                            </span>
                         </td>
                     </tr>
                 </tbody>
             </table>
         </div>
     </div>
-
 </body>
 </html>
