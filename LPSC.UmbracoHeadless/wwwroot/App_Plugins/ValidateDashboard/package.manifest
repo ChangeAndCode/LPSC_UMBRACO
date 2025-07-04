@@ -8,6 +8,7 @@
     }
   ],
   "javascript": [
+    "~/App_Plugins/ValidateDashboard/config-loader.js",
     "/App_Plugins/ValidateDashboard/validate.controller.js"
   ],
   "css": [

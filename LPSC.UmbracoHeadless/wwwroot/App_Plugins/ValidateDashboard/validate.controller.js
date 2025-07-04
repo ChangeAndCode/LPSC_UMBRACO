@@ -1,14 +1,14 @@
 ﻿(function () {
     "use strict";
 
-    function ValidateDashboardController($http) {
+    function ValidateDashboardController($http, $rootScope) {
         var vm = this;
         vm.events = [];
 
-        const apiBase = "https://firecrawl-events-backend.onrender.com";
-
         vm.loadEvents = function () {
-            $http.get(`${apiBase}/api/custom-events/events/pending`)
+            if (!$rootScope.apiBase) return;
+
+            $http.get(`${$rootScope.apiBase}/api/custom-events/`)
                 .then(function (res) {
                     vm.events = res.data.events || [];
                 })
@@ -20,13 +20,25 @@
         vm.toggleStatus = function (event) {
             const newStatus = event.status === "active" ? "inactive" : "active";
 
-            $http.put(`${apiBase}/api/custom-events/events/status/${event._id}`, {
+            $http.put(`${$rootScope.apiBase}/api/custom-events/events/status/${event._id}`, {
                 status: newStatus
             }).then(function () {
                 vm.loadEvents();
             }).catch(function (err) {
                 console.error("Error al cambiar estado", err);
             });
+        };
+
+        vm.deleteEvent = function (event) {
+            if (confirm(`¿Estás seguro de eliminar el evento "${event.name}"?`)) {
+                $http.delete(`${$rootScope.apiBase}/api/custom-events/events/${event._id}`)
+                    .then(function () {
+                        vm.loadEvents(); // reload after delete
+                    })
+                    .catch(function (err) {
+                        console.error("Error al eliminar evento", err);
+                    });
+            }
         };
 
         vm.loadEvents();
