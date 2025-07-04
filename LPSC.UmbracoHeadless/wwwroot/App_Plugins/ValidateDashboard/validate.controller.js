@@ -1,14 +1,14 @@
 ﻿(function () {
     "use strict";
 
-    function ValidateDashboardController($http) {
+    function ValidateDashboardController($http, $rootScope) {
         var vm = this;
         vm.events = [];
 
-        const apiBase = "http://localhost:5000";
-
         vm.loadEvents = function () {
-            $http.get(`${apiBase}/api/custom-events/`)
+            if (!$rootScope.apiBase) return;
+
+            $http.get(`${$rootScope.apiBase}/api/custom-events/`)
                 .then(function (res) {
                     vm.events = res.data.events || [];
                 })
@@ -20,7 +20,7 @@
         vm.toggleStatus = function (event) {
             const newStatus = event.status === "active" ? "inactive" : "active";
 
-            $http.put(`${apiBase}/api/custom-events/events/status/${event._id}`, {
+            $http.put(`${$rootScope.apiBase}/api/custom-events/events/status/${event._id}`, {
                 status: newStatus
             }).then(function () {
                 vm.loadEvents();
@@ -31,9 +31,9 @@
 
         vm.deleteEvent = function (event) {
             if (confirm(`¿Estás seguro de eliminar el evento "${event.name}"?`)) {
-                $http.delete(`${apiBase}/api/custom-events/events/${event._id}`)
+                $http.delete(`${$rootScope.apiBase}/api/custom-events/events/${event._id}`)
                     .then(function () {
-                        vm.loadEvents(); // recargar después de borrar
+                        vm.loadEvents(); // reload after delete
                     })
                     .catch(function (err) {
                         console.error("Error al eliminar evento", err);
