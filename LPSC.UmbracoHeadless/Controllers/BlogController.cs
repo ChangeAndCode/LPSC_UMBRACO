@@ -1,0 +1,288 @@
+using Microsoft.AspNetCore.Mvc;
+using Umbraco.Cms.Core.Services;
+using Umbraco.Cms.Core.Models.PublishedContent;
+using Umbraco.Cms.Web.Common.Controllers;
+using Umbraco.Cms.Core.Models;
+using System.Text.RegularExpressions;
+using System.Globalization;
+using System.Text;
+using Umbraco.Cms.Core.Web;
+using Umbraco.Cms.Core;
+
+namespace LPSC.Controllers
+{
+    /// <summary>
+    /// Controller for handling blog routing and automatic slug generation
+    /// </summary>
+    [Route("api/[controller]")]
+    [ApiController]
+    public class BlogController : ControllerBase
+    {
+        private readonly IContentService _contentService;
+        private readonly IContentTypeService _contentTypeService;
+        private readonly ILogger<BlogController> _logger;
+
+        public BlogController(
+            IContentService contentService, 
+            IContentTypeService contentTypeService,
+            ILogger<BlogController> logger)
+        {
+            _contentService = contentService;
+            _contentTypeService = contentTypeService;
+            _logger = logger;
+        }
+
+        /// <summary>
+        /// Creates a new blog post with automatic slug generation
+        /// </summary>
+        /// <param name="request">Blog creation request</param>
+        /// <returns>Blog post details with generated URLs</returns>
+        [HttpPost("create")]
+        public IActionResult CreateBlogPost([FromBody] CreateBlogRequest request)
+        {
+            try
+            {
+                // Find the blog root container
+                var blogRoot = _contentService.GetRootContent().FirstOrDefault(x => x.ContentType.Alias == "blogRoot");
+                if (blogRoot == null)
+                {
+                    return BadRequest(new { message = "Blog root container not found" });
+                }
+
+                // Create new blog post
+                var blogPost = _contentService.Create(request.Title, blogRoot.Id, "blogPost");
+
+                // Set basic properties
+                blogPost.SetValue("title", request.Title);
+                blogPost.SetValue("content", request.Content);
+                blogPost.SetValue("publishDate", request.PublishDate ?? DateTime.Now);
+
+                // Generate automatic slugs for each culture
+                var cultures = new Dictionary<string, string>
+                {
+                    { "en-US", request.Title },
+                    { "es-MX", request.TitleSpanish ?? request.Title }
+                };
+
+                foreach (var culture in cultures)
+                {
+                    var slug = GenerateSlug(culture.Value);
+                    blogPost.SetValue("blogSlug", slug, culture.Key);
+                    
+                    // Set culture-specific titles
+                    if (culture.Key == "en-US")
+                    {
+                        blogPost.SetCultureName(request.Title, culture.Key);
+                    }
+                    else if (culture.Key == "es-MX" && !string.IsNullOrEmpty(request.TitleSpanish))
+                    {
+                        blogPost.SetCultureName(request.TitleSpanish, culture.Key);
+                    }
+                }
+
+                // Save and publish
+                var saveResult = _contentService.SaveAndPublish(blogPost);
+
+                if (saveResult.Success)
+                {
+                    var response = new
+                    {
+                        id = blogPost.Id,
+                        title = request.Title,
+                        urls = new
+                        {
+                            english = $"/blogs/{GenerateSlug(request.Title)}/",
+                            spanish = $"/blogs-es/{GenerateSlug(request.TitleSpanish ?? request.Title)}/"
+                        },
+                        message = "Blog post created successfully with automatic URLs"
+                    };
+
+                    return Ok(response);
+                }
+                else
+                {
+                    return BadRequest(new { message = "Failed to create blog post", errors = saveResult.EventMessages });
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error creating blog post");
+                return StatusCode(500, new { message = "An error occurred while creating the blog post" });
+            }
+        }
+
+        /// <summary>
+        /// Updates an existing blog post and regenerates slugs if title changed
+        /// </summary>
+        [HttpPut("{id}")]
+        public IActionResult UpdateBlogPost(int id, [FromBody] UpdateBlogRequest request)
+        {
+            try
+            {
+                var blogPost = _contentService.GetById(id);
+                if (blogPost == null || blogPost.ContentType.Alias != "blogPost")
+                {
+                    return NotFound(new { message = "Blog post not found" });
+                }
+
+                // Update properties
+                if (!string.IsNullOrEmpty(request.Title))
+                {
+                    blogPost.SetValue("title", request.Title);
+                    var slug = GenerateSlug(request.Title);
+                    blogPost.SetValue("blogSlug", slug, "en-US");
+                    blogPost.SetCultureName(request.Title, "en-US");
+                }
+
+                if (!string.IsNullOrEmpty(request.TitleSpanish))
+                {
+                    var slugSpanish = GenerateSlug(request.TitleSpanish);
+                    blogPost.SetValue("blogSlug", slugSpanish, "es-MX");
+                    blogPost.SetCultureName(request.TitleSpanish, "es-MX");
+                }
+
+                if (!string.IsNullOrEmpty(request.Content))
+                {
+                    blogPost.SetValue("content", request.Content);
+                }
+
+                if (request.PublishDate.HasValue)
+                {
+                    blogPost.SetValue("publishDate", request.PublishDate.Value);
+                }
+
+                var saveResult = _contentService.SaveAndPublish(blogPost);
+
+                if (saveResult.Success)
+                {
+                    return Ok(new { message = "Blog post updated successfully" });
+                }
+                else
+                {
+                    return BadRequest(new { message = "Failed to update blog post", errors = saveResult.EventMessages });
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error updating blog post");
+                return StatusCode(500, new { message = "An error occurred while updating the blog post" });
+            }
+        }
+
+        /// <summary>
+        /// Generates a URL-friendly slug from a title
+        /// </summary>
+        /// <param name="title">The title to convert to a slug</param>
+        /// <returns>URL-friendly slug</returns>
+        private string GenerateSlug(string title)
+        {
+            if (string.IsNullOrEmpty(title))
+                return "untitled";
+
+            // Convert to lowercase
+            string slug = title.ToLowerInvariant();
+
+            // Remove diacritics (accents)
+            slug = RemoveDiacritics(slug);
+
+            // Replace spaces and special characters with hyphens
+            slug = Regex.Replace(slug, @"[^a-z0-9\s-]", "");
+            slug = Regex.Replace(slug, @"\s+", "-");
+            slug = Regex.Replace(slug, @"-+", "-");
+
+            // Remove leading/trailing hyphens
+            slug = slug.Trim('-');
+
+            // Ensure maximum length
+            if (slug.Length > 50)
+            {
+                slug = slug.Substring(0, 50).TrimEnd('-');
+            }
+
+            return slug;
+        }
+
+        /// <summary>
+        /// Removes diacritics (accent marks) from text
+        /// </summary>
+        private string RemoveDiacritics(string text)
+        {
+            var normalizedString = text.Normalize(NormalizationForm.FormD);
+            var stringBuilder = new StringBuilder();
+
+            foreach (var c in normalizedString)
+            {
+                var unicodeCategory = CharUnicodeInfo.GetUnicodeCategory(c);
+                if (unicodeCategory != UnicodeCategory.NonSpacingMark)
+                {
+                    stringBuilder.Append(c);
+                }
+            }
+
+            return stringBuilder.ToString().Normalize(NormalizationForm.FormC);
+        }
+
+        /// <summary>
+        /// Gets all blog posts with their URLs
+        /// </summary>
+        [HttpGet]
+        public IActionResult GetBlogPosts()
+        {
+            try
+            {
+                var blogPostContentType = _contentTypeService.Get("blogPost");
+                if (blogPostContentType == null)
+                {
+                    return BadRequest(new { message = "BlogPost content type not found" });
+                }
+
+                var allContent = _contentService.GetPagedOfType(blogPostContentType.Id, 0, int.MaxValue, out var totalRecords, null);
+                var blogPosts = allContent
+                    .Where(x => x.Published)
+                    .Select(x => new
+                    {
+                        id = x.Id,
+                        title = x.GetValue<string>("title") ?? "",
+                        publishDate = x.GetValue<DateTime>("publishDate"),
+                        slugEn = x.GetValue<string>("blogSlug", "en-US") ?? "",
+                        slugEs = x.GetValue<string>("blogSlug", "es-MX") ?? "",
+                        urls = new
+                        {
+                            english = $"/blogs/{x.GetValue<string>("blogSlug", "en-US") ?? ""}/",
+                            spanish = $"/blogs-es/{x.GetValue<string>("blogSlug", "es-MX") ?? ""}/"
+                        }
+                    })
+                    .ToList();
+
+                return Ok(blogPosts);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error retrieving blog posts");
+                return StatusCode(500, new { message = "An error occurred while retrieving blog posts" });
+            }
+        }
+    }
+
+    /// <summary>
+    /// Request model for creating a new blog post
+    /// </summary>
+    public class CreateBlogRequest
+    {
+        public string Title { get; set; } = string.Empty;
+        public string? TitleSpanish { get; set; }
+        public string Content { get; set; } = string.Empty;
+        public DateTime? PublishDate { get; set; }
+    }
+
+    /// <summary>
+    /// Request model for updating a blog post
+    /// </summary>
+    public class UpdateBlogRequest
+    {
+        public string? Title { get; set; }
+        public string? TitleSpanish { get; set; }
+        public string? Content { get; set; }
+        public DateTime? PublishDate { get; set; }
+    }
+}
