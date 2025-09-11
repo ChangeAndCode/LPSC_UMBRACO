@@ -33,6 +33,108 @@ namespace LPSC.Controllers
         }
 
         /// <summary>
+        /// Sets a blog post as the featured/main header blog (only one can be active)
+        /// </summary>
+        [HttpPost("{id}/set-featured")]
+        public IActionResult SetFeaturedBlog(int id)
+        {
+            try
+            {
+                // First, remove featured status from all other blogs
+                var blogPostContentType = _contentTypeService.Get("blogPost");
+                if (blogPostContentType == null)
+                {
+                    return BadRequest(new { message = "BlogPost content type not found" });
+                }
+
+                var allBlogs = _contentService.GetPagedOfType(blogPostContentType.Id, 0, int.MaxValue, out var totalRecords, filter: null!);
+                
+                // Remove featured from all blogs
+                foreach (var blog in allBlogs)
+                {
+                    if (blog.HasProperty("isFeatured") && blog.GetValue<bool>("isFeatured"))
+                    {
+                        blog.SetValue("isFeatured", false);
+                        _contentService.SaveAndPublish(blog);
+                    }
+                }
+
+                // Set the current blog as featured
+                var targetBlog = _contentService.GetById(id);
+                if (targetBlog == null || targetBlog.ContentType.Alias != "blogPost")
+                {
+                    return NotFound(new { message = "Blog post not found" });
+                }
+
+                targetBlog.SetValue("isFeatured", true);
+                var result = _contentService.SaveAndPublish(targetBlog);
+
+                if (result.Success)
+                {
+                    return Ok(new { message = "Blog post set as featured successfully", id = id });
+                }
+                else
+                {
+                    return BadRequest(new { message = "Failed to set blog as featured", errors = result.EventMessages });
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error setting featured blog");
+                return StatusCode(500, new { message = "An error occurred while setting featured blog" });
+            }
+        }
+
+        /// <summary>
+        /// Gets the currently featured blog post
+        /// </summary>
+        [HttpGet("featured")]
+        public IActionResult GetFeaturedBlog()
+        {
+            try
+            {
+                var blogPostContentType = _contentTypeService.Get("blogPost");
+                if (blogPostContentType == null)
+                {
+                    return BadRequest(new { message = "BlogPost content type not found" });
+                }
+
+                var allBlogs = _contentService.GetPagedOfType(blogPostContentType.Id, 0, int.MaxValue, out var totalRecords, filter: null!);
+                var featuredBlog = allBlogs
+                    .Where(x => x.Published && x.HasProperty("isFeatured") && x.GetValue<bool>("isFeatured"))
+                    .FirstOrDefault();
+
+                if (featuredBlog == null)
+                {
+                    return NotFound(new { message = "No featured blog found" });
+                }
+
+                var response = new
+                {
+                    id = featuredBlog.Id,
+                    title = featuredBlog.GetValue<string>("title") ?? "",
+                    content = featuredBlog.GetValue<string>("content") ?? "",
+                    publishDate = featuredBlog.GetValue<DateTime>("publishDate"),
+                    slugEn = featuredBlog.GetValue<string>("blogSlug", "en-US") ?? "",
+                    slugEs = featuredBlog.GetValue<string>("blogSlug", "es-MX") ?? "",
+                    isFeatured = true,
+                    urls = new
+                    {
+                        english = $"/blogs/{featuredBlog.GetValue<string>("blogSlug", "en-US") ?? ""}/",
+                        spanish = $"/blogs-es/{featuredBlog.GetValue<string>("blogSlug", "es-MX") ?? ""}/"
+                    }
+                };
+
+                return Ok(response);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error retrieving featured blog");
+                return StatusCode(500, new { message = "An error occurred while retrieving featured blog" });
+            }
+        }
+
+        /// <summary>
         /// Creates a new blog post with automatic slug generation
         /// </summary>
         /// <param name="request">Blog creation request</param>
@@ -49,6 +151,24 @@ namespace LPSC.Controllers
                     return BadRequest(new { message = "Blog root container not found" });
                 }
 
+                // If this blog should be featured, remove featured from all others first
+                if (request.IsFeatured)
+                {
+                    var blogPostContentType = _contentTypeService.Get("blogPost");
+                    if (blogPostContentType != null)
+                    {
+                        var allBlogs = _contentService.GetPagedOfType(blogPostContentType.Id, 0, int.MaxValue, out var totalRecords, filter: null!);
+                        foreach (var blog in allBlogs)
+                        {
+                            if (blog.HasProperty("isFeatured") && blog.GetValue<bool>("isFeatured"))
+                            {
+                                blog.SetValue("isFeatured", false);
+                                _contentService.SaveAndPublish(blog);
+                            }
+                        }
+                    }
+                }
+
                 // Create new blog post
                 var blogPost = _contentService.Create(request.Title, blogRoot.Id, "blogPost");
 
@@ -56,6 +176,7 @@ namespace LPSC.Controllers
                 blogPost.SetValue("title", request.Title);
                 blogPost.SetValue("content", request.Content);
                 blogPost.SetValue("publishDate", request.PublishDate ?? DateTime.Now);
+                blogPost.SetValue("isFeatured", request.IsFeatured);
 
                 // Generate automatic slugs for each culture
                 var cultures = new Dictionary<string, string>
@@ -149,6 +270,29 @@ namespace LPSC.Controllers
                 if (request.PublishDate.HasValue)
                 {
                     blogPost.SetValue("publishDate", request.PublishDate.Value);
+                }
+
+                // Handle featured status
+                if (request.IsFeatured.HasValue)
+                {
+                    if (request.IsFeatured.Value)
+                    {
+                        // If setting as featured, remove featured from all other blogs first
+                        var blogPostContentType = _contentTypeService.Get("blogPost");
+                        if (blogPostContentType != null)
+                        {
+                            var allBlogs = _contentService.GetPagedOfType(blogPostContentType.Id, 0, int.MaxValue, out var totalRecords, filter: null!);
+                            foreach (var blog in allBlogs.Where(b => b.Id != id))
+                            {
+                                if (blog.HasProperty("isFeatured") && blog.GetValue<bool>("isFeatured"))
+                                {
+                                    blog.SetValue("isFeatured", false);
+                                    _contentService.SaveAndPublish(blog);
+                                }
+                            }
+                        }
+                    }
+                    blogPost.SetValue("isFeatured", request.IsFeatured.Value);
                 }
 
                 var saveResult = _contentService.SaveAndPublish(blogPost);
@@ -246,12 +390,15 @@ namespace LPSC.Controllers
                         publishDate = x.GetValue<DateTime>("publishDate"),
                         slugEn = x.GetValue<string>("blogSlug", "en-US") ?? "",
                         slugEs = x.GetValue<string>("blogSlug", "es-MX") ?? "",
+                        isFeatured = x.HasProperty("isFeatured") && x.GetValue<bool>("isFeatured"),
                         urls = new
                         {
                             english = $"/blogs/{x.GetValue<string>("blogSlug", "en-US") ?? ""}/",
                             spanish = $"/blogs-es/{x.GetValue<string>("blogSlug", "es-MX") ?? ""}/"
                         }
                     })
+                    .OrderByDescending(x => x.isFeatured)
+                    .ThenByDescending(x => x.publishDate)
                     .ToList();
 
                 return Ok(blogPosts);
@@ -273,6 +420,7 @@ namespace LPSC.Controllers
         public string? TitleSpanish { get; set; }
         public string Content { get; set; } = string.Empty;
         public DateTime? PublishDate { get; set; }
+        public bool IsFeatured { get; set; } = false;
     }
 
     /// <summary>
@@ -284,5 +432,6 @@ namespace LPSC.Controllers
         public string? TitleSpanish { get; set; }
         public string? Content { get; set; }
         public DateTime? PublishDate { get; set; }
+        public bool? IsFeatured { get; set; }
     }
 }
