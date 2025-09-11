@@ -405,7 +405,7 @@ namespace LPSC.Controllers
                     return BadRequest(new { message = "BlogPost content type not found" });
                 }
 
-                var allContent = _contentService.GetPagedOfType(blogPostContentType.Id, 0, int.MaxValue, out var totalRecords, null);
+                var allContent = _contentService.GetPagedOfType(blogPostContentType.Id, 0, int.MaxValue, out var totalRecords, null!);
                 var blogPosts = allContent
                     .Where(x => x.Published)
                     .Select(x => new

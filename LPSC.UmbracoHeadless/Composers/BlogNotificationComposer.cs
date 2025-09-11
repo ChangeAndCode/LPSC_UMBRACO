@@ -12,6 +12,7 @@ namespace LPSC.Composers
         public void Compose(IUmbracoBuilder builder)
         {
             builder.AddNotificationHandler<ContentSavingNotification, BlogFeaturedNotificationHandler>();
+            builder.AddNotificationHandler<ContentSavedNotification, BlogFeaturedNotificationHandler>();
         }
     }
 }
