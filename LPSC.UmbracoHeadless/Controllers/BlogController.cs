@@ -412,6 +412,8 @@ namespace LPSC.Controllers
                     {
                         id = x.Id,
                         title = x.GetValue<string>("title") ?? "",
+                        content = x.GetValue<string>("content") ?? "",
+                        featuredImage = x.GetValue<string>("featuredImage") ?? "",
                         publishDate = x.GetValue<DateTime>("publishDate"),
                         slugEn = x.GetValue<string>("blogSlug", "en-US") ?? "",
                         slugEs = x.GetValue<string>("blogSlug", "es-MX") ?? "",
