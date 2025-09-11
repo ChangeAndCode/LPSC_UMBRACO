@@ -187,7 +187,7 @@ namespace LPSC.Controllers
 
                 foreach (var culture in cultures)
                 {
-                    var slug = GenerateSlug(culture.Value);
+                    var slug = GenerateSlug(culture.Value, request.PublishDate ?? DateTime.Now);
                     blogPost.SetValue("blogSlug", slug, culture.Key);
                     
                     // Set culture-specific titles
@@ -212,8 +212,8 @@ namespace LPSC.Controllers
                         title = request.Title,
                         urls = new
                         {
-                            english = $"/blogs/{GenerateSlug(request.Title)}/",
-                            spanish = $"/blogs-es/{GenerateSlug(request.TitleSpanish ?? request.Title)}/"
+                            english = $"/blogs/{GenerateSlug(request.Title, request.PublishDate ?? DateTime.Now)}/",
+                            spanish = $"/blogs-es/{GenerateSlug(request.TitleSpanish ?? request.Title, request.PublishDate ?? DateTime.Now)}/"
                         },
                         message = "Blog post created successfully with automatic URLs"
                     };
@@ -247,17 +247,19 @@ namespace LPSC.Controllers
                 }
 
                 // Update properties
+                var publishDate = request.PublishDate ?? blogPost.GetValue<DateTime>("publishDate");
+                
                 if (!string.IsNullOrEmpty(request.Title))
                 {
                     blogPost.SetValue("title", request.Title);
-                    var slug = GenerateSlug(request.Title);
+                    var slug = GenerateSlug(request.Title, publishDate);
                     blogPost.SetValue("blogSlug", slug, "en-US");
                     blogPost.SetCultureName(request.Title, "en-US");
                 }
 
                 if (!string.IsNullOrEmpty(request.TitleSpanish))
                 {
-                    var slugSpanish = GenerateSlug(request.TitleSpanish);
+                    var slugSpanish = GenerateSlug(request.TitleSpanish, publishDate);
                     blogPost.SetValue("blogSlug", slugSpanish, "es-MX");
                     blogPost.SetCultureName(request.TitleSpanish, "es-MX");
                 }
@@ -314,14 +316,15 @@ namespace LPSC.Controllers
         }
 
         /// <summary>
-        /// Generates a URL-friendly slug from a title
+        /// Generates a URL-friendly slug from a title with publish date and hash for uniqueness
         /// </summary>
         /// <param name="title">The title to convert to a slug</param>
-        /// <returns>URL-friendly slug</returns>
-        private string GenerateSlug(string title)
+        /// <param name="publishDate">The publish date to include in the slug</param>
+        /// <returns>URL-friendly unique slug</returns>
+        private string GenerateSlug(string title, DateTime publishDate)
         {
             if (string.IsNullOrEmpty(title))
-                return "untitled";
+                title = "untitled";
 
             // Convert to lowercase
             string slug = title.ToLowerInvariant();
@@ -337,13 +340,35 @@ namespace LPSC.Controllers
             // Remove leading/trailing hyphens
             slug = slug.Trim('-');
 
-            // Ensure maximum length
-            if (slug.Length > 50)
+            // Limit title part to reasonable length
+            if (slug.Length > 40)
             {
-                slug = slug.Substring(0, 50).TrimEnd('-');
+                slug = slug.Substring(0, 40).TrimEnd('-');
             }
 
-            return slug;
+            // Add publish date (YYYY-MM-DD format)
+            string dateSlug = publishDate.ToString("yyyy-MM-dd");
+
+            // Generate 4-character hash for uniqueness
+            string hashInput = $"{title}-{publishDate:yyyy-MM-dd-HH-mm-ss}-{Guid.NewGuid().ToString()[..8]}";
+            string hash = GenerateHash(hashInput);
+
+            // Combine: title-date-hash
+            return $"{slug}-{dateSlug}-{hash}";
+        }
+
+        /// <summary>
+        /// Generates a 4-character hash from input string
+        /// </summary>
+        /// <param name="input">Input string to hash</param>
+        /// <returns>4-character hash</returns>
+        private string GenerateHash(string input)
+        {
+            using (var sha256 = System.Security.Cryptography.SHA256.Create())
+            {
+                byte[] hash = sha256.ComputeHash(Encoding.UTF8.GetBytes(input));
+                return Convert.ToHexString(hash)[..4].ToLowerInvariant();
+            }
         }
 
         /// <summary>
