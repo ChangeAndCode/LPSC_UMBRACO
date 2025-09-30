@@ -120,8 +120,10 @@ namespace LPSC.Controllers
                 var response = new
                 {
                     id = featuredBlog.Id,
-                    title = featuredBlog.GetValue<string>("title") ?? "",
-                    content = ProcessContentMediaUrls(featuredBlog.GetValue<string>("content") ?? ""),
+                    titleEn = featuredBlog.GetValue<string>("title", "en-US") ?? "",
+                    titleEs = featuredBlog.GetValue<string>("title", "es-MX") ?? "",
+                    contentEn = ProcessContentMediaUrls(featuredBlog.GetValue<string>("content", "en-US") ?? ""),
+                    contentEs = ProcessContentMediaUrls(featuredBlog.GetValue<string>("content", "es-MX") ?? ""),
                     featuredImage = ResolveMediaDetails(featuredBlog.GetValue<string>("featuredImage") ?? ""),
                     publishDate = featuredBlog.GetValue<DateTime>("publishDate"),
                     slugEn = featuredBlog.GetValue<string>("blogSlug", "en-US") ?? "",
@@ -182,33 +184,40 @@ namespace LPSC.Controllers
                 var blogPost = _contentService.Create(request.Title, blogRoot.Id, "blogPost");
 
                 // Set basic properties
-                blogPost.SetValue("title", request.Title);
-                blogPost.SetValue("content", request.Content);
                 blogPost.SetValue("publishDate", request.PublishDate ?? DateTime.Now);
                 blogPost.SetValue("isFeatured", request.IsFeatured);
 
-                // Generate automatic slugs for each culture
-                var cultures = new Dictionary<string, string>
+                // Set title for both cultures
+                if (!string.IsNullOrEmpty(request.Title))
                 {
-                    { "en-US", request.Title },
-                    { "es-MX", request.TitleSpanish ?? request.Title }
-                };
-
-                foreach (var culture in cultures)
-                {
-                    var slug = GenerateSlug(culture.Value, request.PublishDate ?? DateTime.Now);
-                    blogPost.SetValue("blogSlug", slug, culture.Key);
-                    
-                    // Set culture-specific titles
-                    if (culture.Key == "en-US")
-                    {
-                        blogPost.SetCultureName(request.Title, culture.Key);
-                    }
-                    else if (culture.Key == "es-MX" && !string.IsNullOrEmpty(request.TitleSpanish))
-                    {
-                        blogPost.SetCultureName(request.TitleSpanish, culture.Key);
-                    }
+                    blogPost.SetValue("title", request.Title, "en-US");
+                    blogPost.SetCultureName(request.Title, "en-US");
                 }
+                if (!string.IsNullOrEmpty(request.TitleSpanish))
+                {
+                    blogPost.SetValue("title", request.TitleSpanish, "es-MX");
+                    blogPost.SetCultureName(request.TitleSpanish, "es-MX");
+                }
+
+                // Set content for both cultures
+                if (!string.IsNullOrEmpty(request.Content))
+                {
+                    blogPost.SetValue("content", request.Content, "en-US");
+                }
+                if (!string.IsNullOrEmpty(request.ContentSpanish))
+                {
+                    blogPost.SetValue("content", request.ContentSpanish, "es-MX");
+                }
+
+                // Generate automatic slugs for each culture
+                var titleForSlugEn = request.Title ?? "untitled";
+                var titleForSlugEs = request.TitleSpanish ?? request.Title ?? "sin-titulo";
+
+                var slugEn = GenerateSlug(titleForSlugEn, request.PublishDate ?? DateTime.Now);
+                var slugEs = GenerateSlug(titleForSlugEs, request.PublishDate ?? DateTime.Now);
+
+                blogPost.SetValue("blogSlug", slugEn, "en-US");
+                blogPost.SetValue("blogSlug", slugEs, "es-MX");
 
                 // Save and publish
                 var saveResult = _contentService.SaveAndPublish(blogPost);
@@ -218,11 +227,12 @@ namespace LPSC.Controllers
                     var response = new
                     {
                         id = blogPost.Id,
-                        title = request.Title,
+                        titleEn = request.Title,
+                        titleEs = request.TitleSpanish,
                         urls = new
                         {
-                            english = $"/blogs/{GenerateSlug(request.Title, request.PublishDate ?? DateTime.Now)}/",
-                            spanish = $"/blogs-es/{GenerateSlug(request.TitleSpanish ?? request.Title, request.PublishDate ?? DateTime.Now)}/"
+                            english = $"/blogs/{slugEn}/",
+                            spanish = $"/blogs-es/{slugEs}/"
                         },
                         message = "Blog post created successfully with automatic URLs"
                     };
@@ -257,10 +267,10 @@ namespace LPSC.Controllers
 
                 // Update properties
                 var publishDate = request.PublishDate ?? blogPost.GetValue<DateTime>("publishDate");
-                
+
                 if (!string.IsNullOrEmpty(request.Title))
                 {
-                    blogPost.SetValue("title", request.Title);
+                    blogPost.SetValue("title", request.Title, "en-US");
                     var slug = GenerateSlug(request.Title, publishDate);
                     blogPost.SetValue("blogSlug", slug, "en-US");
                     blogPost.SetCultureName(request.Title, "en-US");
@@ -268,6 +278,7 @@ namespace LPSC.Controllers
 
                 if (!string.IsNullOrEmpty(request.TitleSpanish))
                 {
+                    blogPost.SetValue("title", request.TitleSpanish, "es-MX");
                     var slugSpanish = GenerateSlug(request.TitleSpanish, publishDate);
                     blogPost.SetValue("blogSlug", slugSpanish, "es-MX");
                     blogPost.SetCultureName(request.TitleSpanish, "es-MX");
@@ -275,7 +286,12 @@ namespace LPSC.Controllers
 
                 if (!string.IsNullOrEmpty(request.Content))
                 {
-                    blogPost.SetValue("content", request.Content);
+                    blogPost.SetValue("content", request.Content, "en-US");
+                }
+
+                if (!string.IsNullOrEmpty(request.ContentSpanish))
+                {
+                    blogPost.SetValue("content", request.ContentSpanish, "es-MX");
                 }
 
                 if (request.PublishDate.HasValue)
@@ -620,8 +636,10 @@ namespace LPSC.Controllers
                     .Select(x => new
                     {
                         id = x.Id,
-                        title = x.GetValue<string>("title") ?? "",
-                        content = ProcessContentMediaUrls(x.GetValue<string>("content") ?? ""),
+                        titleEn = x.GetValue<string>("title", "en-US") ?? "",
+                        titleEs = x.GetValue<string>("title", "es-MX") ?? "",
+                        contentEn = ProcessContentMediaUrls(x.GetValue<string>("content", "en-US") ?? ""),
+                        contentEs = ProcessContentMediaUrls(x.GetValue<string>("content", "es-MX") ?? ""),
                         featuredImage = ResolveMediaDetails(x.GetValue<string>("featuredImage") ?? ""),
                         publishDate = x.GetValue<DateTime>("publishDate"),
                         slugEn = x.GetValue<string>("blogSlug", "en-US") ?? "",
@@ -655,6 +673,7 @@ namespace LPSC.Controllers
         public string Title { get; set; } = string.Empty;
         public string? TitleSpanish { get; set; }
         public string Content { get; set; } = string.Empty;
+        public string? ContentSpanish { get; set; }
         public DateTime? PublishDate { get; set; }
         public bool IsFeatured { get; set; } = false;
     }
@@ -667,6 +686,7 @@ namespace LPSC.Controllers
         public string? Title { get; set; }
         public string? TitleSpanish { get; set; }
         public string? Content { get; set; }
+        public string? ContentSpanish { get; set; }
         public DateTime? PublishDate { get; set; }
         public bool? IsFeatured { get; set; }
     }

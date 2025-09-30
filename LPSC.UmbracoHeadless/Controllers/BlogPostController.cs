@@ -49,17 +49,28 @@ namespace LPSC.Controllers
             // For headless/API usage, return JSON
             if (IsApiRequest())
             {
+                // Get the requested culture from the URL or default
+                var culture = blogPost.GetCultureFromDomains() ?? "en-US";
+
                 var response = new
                 {
                     id = blogPost.Id,
-                    title = blogPost.Value<string>("title"),
-                    content = ProcessContentMediaUrls(blogPost.Value<string>("content")),
+                    titleEn = blogPost.Value<string>("title", "en-US") ?? "",
+                    titleEs = blogPost.Value<string>("title", "es-MX") ?? "",
+                    contentEn = ProcessContentMediaUrls(blogPost.Value<string>("content", "en-US") ?? ""),
+                    contentEs = ProcessContentMediaUrls(blogPost.Value<string>("content", "es-MX") ?? ""),
                     publishDate = blogPost.Value<DateTime>("publishDate"),
                     featuredImage = ResolveMediaDetails(blogPost.Value<string>("featuredImage")),
-                    slug = blogPost.Value<string>("blogSlug"),
-                    culture = blogPost.GetCultureFromDomains(),
+                    slugEn = blogPost.Value<string>("blogSlug", "en-US"),
+                    slugEs = blogPost.Value<string>("blogSlug", "es-MX"),
+                    culture = culture,
                     url = blogPost.Url(),
-                    absoluteUrl = blogPost.Url(mode: UrlMode.Absolute)
+                    absoluteUrl = blogPost.Url(mode: UrlMode.Absolute),
+                    urls = new
+                    {
+                        english = $"/blogs/{blogPost.Value<string>("blogSlug", "en-US")}/",
+                        spanish = $"/blogs-es/{blogPost.Value<string>("blogSlug", "es-MX")}/"
+                    }
                 };
 
                 return Json(response);
@@ -310,6 +321,7 @@ namespace LPSC.Controllers
             }
 
             // Get all blog posts under this root
+            var culture = blogRoot.GetCultureFromDomains() ?? "en-US";
             var children = blogRoot.Children ?? Enumerable.Empty<IPublishedContent>();
             var blogPosts = children
                 .Where(x => x.ContentType.Alias == "blogPost")
@@ -318,12 +330,15 @@ namespace LPSC.Controllers
                 .Select(post => new
                 {
                     id = post.Id,
-                    title = post.Value<string>("title"),
+                    titleEn = post.Value<string>("title", "en-US") ?? "",
+                    titleEs = post.Value<string>("title", "es-MX") ?? "",
                     publishDate = post.Value<DateTime>("publishDate"),
-                    slug = post.Value<string>("blogSlug"),
+                    slugEn = post.Value<string>("blogSlug", "en-US") ?? "",
+                    slugEs = post.Value<string>("blogSlug", "es-MX") ?? "",
                     url = post.Url(),
                     absoluteUrl = post.Url(mode: UrlMode.Absolute),
-                    excerpt = TruncateContent(post.Value<string>("content") ?? "", 150)
+                    excerptEn = TruncateContent(post.Value<string>("content", "en-US") ?? "", 150),
+                    excerptEs = TruncateContent(post.Value<string>("content", "es-MX") ?? "", 150)
                 })
                 .ToList();
 
