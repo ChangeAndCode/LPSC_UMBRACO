@@ -8,6 +8,8 @@ using System.Globalization;
 using System.Text;
 using Umbraco.Cms.Core.Web;
 using Umbraco.Cms.Core;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace LPSC.Controllers
 {
@@ -21,15 +23,21 @@ namespace LPSC.Controllers
         private readonly IContentService _contentService;
         private readonly IContentTypeService _contentTypeService;
         private readonly ILogger<BlogController> _logger;
+        private readonly IUmbracoContextAccessor _umbracoContextAccessor;
+        private readonly IMediaService _mediaService;
 
         public BlogController(
-            IContentService contentService, 
+            IContentService contentService,
             IContentTypeService contentTypeService,
-            ILogger<BlogController> logger)
+            ILogger<BlogController> logger,
+            IUmbracoContextAccessor umbracoContextAccessor,
+            IMediaService mediaService)
         {
             _contentService = contentService;
             _contentTypeService = contentTypeService;
             _logger = logger;
+            _umbracoContextAccessor = umbracoContextAccessor;
+            _mediaService = mediaService;
         }
 
         /// <summary>
@@ -113,7 +121,8 @@ namespace LPSC.Controllers
                 {
                     id = featuredBlog.Id,
                     title = featuredBlog.GetValue<string>("title") ?? "",
-                    content = featuredBlog.GetValue<string>("content") ?? "",
+                    content = ProcessContentMediaUrls(featuredBlog.GetValue<string>("content") ?? ""),
+                    featuredImage = ResolveMediaDetails(featuredBlog.GetValue<string>("featuredImage") ?? ""),
                     publishDate = featuredBlog.GetValue<DateTime>("publishDate"),
                     slugEn = featuredBlog.GetValue<string>("blogSlug", "en-US") ?? "",
                     slugEs = featuredBlog.GetValue<string>("blogSlug", "es-MX") ?? "",
@@ -392,6 +401,206 @@ namespace LPSC.Controllers
         }
 
         /// <summary>
+        /// Processes content to resolve media URLs in img tags
+        /// </summary>
+        private string ProcessContentMediaUrls(string content)
+        {
+            if (string.IsNullOrEmpty(content))
+                return content;
+
+            try
+            {
+                // Parse the JSON content if it's in JSON format
+                if (content.StartsWith("{") && content.Contains("\"markup\""))
+                {
+                    var contentJson = JObject.Parse(content);
+                    var markup = contentJson["markup"]?.ToString();
+
+                    if (!string.IsNullOrEmpty(markup))
+                    {
+                        // Process the markup to replace media URLs
+                        markup = ResolveMediaUrlsInHtml(markup);
+                        contentJson["markup"] = markup;
+                        return contentJson.ToString();
+                    }
+                }
+                // If it's plain HTML, process it directly
+                else if (content.Contains("umb://media/"))
+                {
+                    return ResolveMediaUrlsInHtml(content);
+                }
+
+                return content;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error processing content media URLs");
+                return content;
+            }
+        }
+
+        /// <summary>
+        /// Resolves media URLs in HTML content
+        /// </summary>
+        private string ResolveMediaUrlsInHtml(string html)
+        {
+            if (string.IsNullOrEmpty(html))
+                return html;
+
+            // Pattern to match media IDs in data-udi attribute
+            var pattern = @"data-udi\s*=\s*\\*""umb://media/([a-f0-9-]+)\\*""";
+            var matches = Regex.Matches(html, pattern, RegexOptions.IgnoreCase);
+
+            foreach (Match match in matches)
+            {
+                var mediaId = match.Groups[1].Value;
+
+                // Try to resolve the media URL
+                var mediaUrl = GetMediaUrlById(mediaId);
+
+                if (!string.IsNullOrEmpty(mediaUrl))
+                {
+                    // Find the complete img tag containing this data-udi
+                    var imgPattern = $@"<img\s+[^>]*data-udi\s*=\s*\\*""umb://media/{Regex.Escape(mediaId)}\\*""[^>]*>";
+                    var imgMatch = Regex.Match(html, imgPattern, RegexOptions.IgnoreCase);
+
+                    if (imgMatch.Success)
+                    {
+                        var originalImg = imgMatch.Value;
+                        var updatedImg = originalImg;
+
+                        // Replace the src attribute
+                        var srcPattern = @"src\s*=\s*\\*""[^""\\]*\\*""";
+                        if (Regex.IsMatch(updatedImg, srcPattern))
+                        {
+                            // Replace existing src
+                            updatedImg = Regex.Replace(updatedImg, srcPattern, $"src=\"{mediaUrl}\"");
+                        }
+                        else
+                        {
+                            // Add src attribute after <img
+                            updatedImg = Regex.Replace(updatedImg, @"<img\s+", $"<img src=\"{mediaUrl}\" ");
+                        }
+
+                        // Replace in the original HTML
+                        html = html.Replace(originalImg, updatedImg);
+                    }
+                }
+            }
+
+            return html;
+        }
+
+        /// <summary>
+        /// Gets media URL by ID
+        /// </summary>
+        private string? GetMediaUrlById(string mediaIdString)
+        {
+            try
+            {
+                // Remove hyphens if present (support both formats)
+                var cleanMediaId = mediaIdString.Replace("-", "");
+
+                // Try parsing with hyphens first (standard GUID format)
+                if (!Guid.TryParse(mediaIdString, out var mediaId))
+                {
+                    // If that fails, try adding hyphens in the standard positions
+                    if (cleanMediaId.Length == 32)
+                    {
+                        var guidString = $"{cleanMediaId.Substring(0, 8)}-{cleanMediaId.Substring(8, 4)}-{cleanMediaId.Substring(12, 4)}-{cleanMediaId.Substring(16, 4)}-{cleanMediaId.Substring(20, 12)}";
+                        if (!Guid.TryParse(guidString, out mediaId))
+                        {
+                            _logger.LogWarning($"Could not parse media ID: {mediaIdString}");
+                            return null;
+                        }
+                    }
+                    else
+                    {
+                        return null;
+                    }
+                }
+
+                var umbracoContext = _umbracoContextAccessor.GetRequiredUmbracoContext();
+                var publishedMedia = umbracoContext.Media?.GetById(mediaId);
+
+                if (publishedMedia != null)
+                {
+                    return publishedMedia.Url();
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, $"Error getting media URL for ID: {mediaIdString}");
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Resolves media details from a featured image JSON string
+        /// </summary>
+        private string ResolveMediaDetails(string featuredImageJson)
+        {
+            if (string.IsNullOrEmpty(featuredImageJson))
+                return "[]";
+
+            try
+            {
+                // Parse the JSON to get media references
+                var mediaReferences = JsonConvert.DeserializeObject<List<Dictionary<string, object>>>(featuredImageJson);
+                if (mediaReferences == null || !mediaReferences.Any())
+                    return "[]";
+
+                var resolvedMedia = new List<object>();
+
+                foreach (var reference in mediaReferences)
+                {
+                    if (reference.ContainsKey("mediaKey"))
+                    {
+                        var mediaKeyString = reference["mediaKey"].ToString();
+                        if (Guid.TryParse(mediaKeyString, out var mediaKey))
+                        {
+                            // Get the media item from the media service
+                            var mediaItem = _mediaService.GetById(mediaKey);
+                            if (mediaItem != null)
+                            {
+                                // Get the published media content
+                                var umbracoContext = _umbracoContextAccessor.GetRequiredUmbracoContext();
+                                var publishedMedia = umbracoContext.Media?.GetById(mediaKey);
+
+                                if (publishedMedia != null)
+                                {
+                                    var mediaObject = new
+                                    {
+                                        focalPoint = (object?)null,
+                                        crops = new object[] { },
+                                        id = mediaKey.ToString(),
+                                        name = publishedMedia.Name,
+                                        mediaType = publishedMedia.ContentType.Alias,
+                                        url = publishedMedia.Url(),
+                                        extension = System.IO.Path.GetExtension(publishedMedia.Url())?.TrimStart('.'),
+                                        width = publishedMedia.Value<int?>("umbracoWidth") ?? 0,
+                                        height = publishedMedia.Value<int?>("umbracoHeight") ?? 0,
+                                        bytes = publishedMedia.Value<int?>("umbracoBytes") ?? 0,
+                                        properties = new { }
+                                    };
+                                    resolvedMedia.Add(mediaObject);
+                                }
+                            }
+                        }
+                    }
+                }
+
+                return JsonConvert.SerializeObject(resolvedMedia);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error resolving media details");
+                return featuredImageJson; // Return original if resolution fails
+            }
+        }
+
+        /// <summary>
         /// Gets all blog posts with their URLs
         /// </summary>
         [HttpGet]
@@ -412,8 +621,8 @@ namespace LPSC.Controllers
                     {
                         id = x.Id,
                         title = x.GetValue<string>("title") ?? "",
-                        content = x.GetValue<string>("content") ?? "",
-                        featuredImage = x.GetValue<string>("featuredImage") ?? "",
+                        content = ProcessContentMediaUrls(x.GetValue<string>("content") ?? ""),
+                        featuredImage = ResolveMediaDetails(x.GetValue<string>("featuredImage") ?? ""),
                         publishDate = x.GetValue<DateTime>("publishDate"),
                         slugEn = x.GetValue<string>("blogSlug", "en-US") ?? "",
                         slugEs = x.GetValue<string>("blogSlug", "es-MX") ?? "",
