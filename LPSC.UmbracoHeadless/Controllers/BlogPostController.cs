@@ -61,15 +61,18 @@ namespace LPSC.Controllers
                     contentEs = ProcessContentMediaUrls(blogPost.Value<string>("content", "es-MX") ?? ""),
                     publishDate = blogPost.Value<DateTime>("publishDate"),
                     featuredImage = ResolveMediaDetails(blogPost.Value<string>("featuredImage")),
+                    // Use English slug as primary for SEO
+                    slug = blogPost.Value<string>("blogSlug", "en-US") ?? "",
                     slugEn = blogPost.Value<string>("blogSlug", "en-US"),
                     slugEs = blogPost.Value<string>("blogSlug", "es-MX"),
                     culture = culture,
                     url = blogPost.Url(),
                     absoluteUrl = blogPost.Url(mode: UrlMode.Absolute),
+                    // Simplified URL structure using English slug
                     urls = new
                     {
-                        english = $"/blogs/{blogPost.Value<string>("blogSlug", "en-US")}/",
-                        spanish = $"/blogs-es/{blogPost.Value<string>("blogSlug", "es-MX")}/"
+                        english = $"/blog/{blogPost.Value<string>("blogSlug", "en-US")}/",
+                        spanish = $"/es/blog/{blogPost.Value<string>("blogSlug", "en-US")}/"
                     }
                 };
 

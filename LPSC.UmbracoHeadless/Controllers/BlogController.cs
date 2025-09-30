@@ -56,7 +56,7 @@ namespace LPSC.Controllers
                 }
 
                 var allBlogs = _contentService.GetPagedOfType(blogPostContentType.Id, 0, int.MaxValue, out var totalRecords, filter: null!);
-                
+
                 // Remove featured from all blogs
                 foreach (var blog in allBlogs)
                 {
@@ -126,13 +126,16 @@ namespace LPSC.Controllers
                     contentEs = ProcessContentMediaUrls(featuredBlog.GetValue<string>("content", "es-MX") ?? ""),
                     featuredImage = ResolveMediaDetails(featuredBlog.GetValue<string>("featuredImage") ?? ""),
                     publishDate = featuredBlog.GetValue<DateTime>("publishDate"),
+                    // Use English slug as primary
+                    slug = featuredBlog.GetValue<string>("blogSlug", "en-US") ?? "",
                     slugEn = featuredBlog.GetValue<string>("blogSlug", "en-US") ?? "",
                     slugEs = featuredBlog.GetValue<string>("blogSlug", "es-MX") ?? "",
                     isFeatured = true,
+                    url = $"/blog/{featuredBlog.GetValue<string>("blogSlug", "en-US") ?? ""}/",
                     urls = new
                     {
-                        english = $"/blogs/{featuredBlog.GetValue<string>("blogSlug", "en-US") ?? ""}/",
-                        spanish = $"/blogs-es/{featuredBlog.GetValue<string>("blogSlug", "es-MX") ?? ""}/"
+                        english = $"/blog/{featuredBlog.GetValue<string>("blogSlug", "en-US") ?? ""}/",
+                        spanish = $"/es/blog/{featuredBlog.GetValue<string>("blogSlug", "en-US") ?? ""}/"
                     }
                 };
 
@@ -618,12 +621,16 @@ namespace LPSC.Controllers
 
         /// <summary>
         /// Gets all blog posts with their URLs
+        /// Respects Accept-Language header for optimized response
         /// </summary>
         [HttpGet]
         public IActionResult GetBlogPosts()
         {
             try
             {
+                // Check Accept-Language header to optimize response
+                var acceptLanguage = Request.Headers["Accept-Language"].ToString().ToLower();
+                var preferSpanish = acceptLanguage.Contains("es");
                 var blogPostContentType = _contentTypeService.Get("blogPost");
                 if (blogPostContentType == null)
                 {
@@ -633,23 +640,48 @@ namespace LPSC.Controllers
                 var allContent = _contentService.GetPagedOfType(blogPostContentType.Id, 0, int.MaxValue, out var totalRecords, null!);
                 var blogPosts = allContent
                     .Where(x => x.Published)
-                    .Select(x => new
-                    {
-                        id = x.Id,
-                        titleEn = x.GetValue<string>("title", "en-US") ?? "",
-                        titleEs = x.GetValue<string>("title", "es-MX") ?? "",
-                        contentEn = ProcessContentMediaUrls(x.GetValue<string>("content", "en-US") ?? ""),
-                        contentEs = ProcessContentMediaUrls(x.GetValue<string>("content", "es-MX") ?? ""),
-                        featuredImage = ResolveMediaDetails(x.GetValue<string>("featuredImage") ?? ""),
-                        publishDate = x.GetValue<DateTime>("publishDate"),
-                        slugEn = x.GetValue<string>("blogSlug", "en-US") ?? "",
-                        slugEs = x.GetValue<string>("blogSlug", "es-MX") ?? "",
-                        isFeatured = x.HasProperty("isFeatured") && x.GetValue<bool>("isFeatured"),
-                        urls = new
+                    .Select(x => {
+                        var englishSlug = x.GetValue<string>("blogSlug", "en-US") ?? "";
+
+                        return new
                         {
-                            english = $"/blogs/{x.GetValue<string>("blogSlug", "en-US") ?? ""}/",
-                            spanish = $"/blogs-es/{x.GetValue<string>("blogSlug", "es-MX") ?? ""}/"
-                        }
+                            id = x.Id,
+                            // Always return both language versions for instant switching
+                            titleEn = x.GetValue<string>("title", "en-US") ?? "",
+                            titleEs = x.GetValue<string>("title", "es-MX") ?? "",
+                            contentEn = ProcessContentMediaUrls(x.GetValue<string>("content", "en-US") ?? ""),
+                            contentEs = ProcessContentMediaUrls(x.GetValue<string>("content", "es-MX") ?? ""),
+
+                            // Primary fields based on locale preference (for backwards compatibility)
+                            title = preferSpanish
+                                ? (x.GetValue<string>("title", "es-MX") ?? x.GetValue<string>("title", "en-US") ?? "")
+                                : (x.GetValue<string>("title", "en-US") ?? x.GetValue<string>("title", "es-MX") ?? ""),
+                            content = preferSpanish
+                                ? ProcessContentMediaUrls(x.GetValue<string>("content", "es-MX") ?? x.GetValue<string>("content", "en-US") ?? "")
+                                : ProcessContentMediaUrls(x.GetValue<string>("content", "en-US") ?? x.GetValue<string>("content", "es-MX") ?? ""),
+
+                            featuredImage = ResolveMediaDetails(x.GetValue<string>("featuredImage") ?? ""),
+                            publishDate = x.GetValue<DateTime>("publishDate"),
+
+                            // Use English slug as the primary slug for SEO consistency
+                            slug = englishSlug,
+                            slugEn = englishSlug,
+                            slugEs = x.GetValue<string>("blogSlug", "es-MX") ?? "",
+
+                            isFeatured = x.HasProperty("isFeatured") && x.GetValue<bool>("isFeatured"),
+
+                            // URL structure with consistent English slug
+                            url = $"/blog/{englishSlug}/",
+                            urls = new
+                            {
+                                english = $"/blog/{englishSlug}/",
+                                spanish = $"/es/blog/{englishSlug}/"
+                            },
+
+                            // Metadata for language switching
+                            currentLocale = preferSpanish ? "es-mx" : "en-us",
+                            availableLanguages = new[] { "en-us", "es-mx" }
+                        };
                     })
                     .OrderByDescending(x => x.isFeatured)
                     .ThenByDescending(x => x.publishDate)

@@ -80,33 +80,55 @@ namespace LPSC.Notifications
                 try
                 {
                     // Check if we need to update slugs after save (when title is fully committed)
-                    var title = content.GetValue<string>("title");
                     var publishDate = content.GetValue<DateTime>("publishDate");
-                    
-                    if (!string.IsNullOrEmpty(title))
+
+                    // Get title from any available culture
+                    var titleEn = content.GetValue<string>("title", "en-US");
+                    var titleEs = content.GetValue<string>("title", "es-MX");
+                    var primaryTitle = !string.IsNullOrEmpty(titleEn) ? titleEn : titleEs;
+
+                    if (!string.IsNullOrEmpty(primaryTitle))
                     {
                         // Update document name if it doesn't match title
-                        if (content.Name != title)
+                        if (content.Name != primaryTitle)
                         {
-                            content.Name = title;
-                            _logger.LogInformation("Updated document name to '{Title}' for blog {BlogId}", title, content.Id);
+                            content.Name = primaryTitle;
+                            _logger.LogInformation("Updated document name to '{Title}' for blog {BlogId}", primaryTitle, content.Id);
                         }
+                    }
 
-                        // Check if slugs need generation
-                        var cultures = new[] { "en-US", "es-MX" };
-                        foreach (var culture in cultures)
+                    // Check if slugs need generation for each culture
+                    var cultures = new[] { "en-US", "es-MX" };
+                    bool needsResave = false;
+
+                    foreach (var culture in cultures)
+                    {
+                        var existingSlug = content.GetValue<string>("blogSlug", culture);
+                        if (string.IsNullOrEmpty(existingSlug))
                         {
-                            var existingSlug = content.GetValue<string>("blogSlug", culture);
-                            if (string.IsNullOrEmpty(existingSlug))
+                            // Get title for this culture
+                            var title = content.GetValue<string>("title", culture);
+                            if (string.IsNullOrEmpty(title))
+                            {
+                                // Use title from other culture as fallback
+                                var otherCulture = culture == "en-US" ? "es-MX" : "en-US";
+                                title = content.GetValue<string>("title", otherCulture);
+                            }
+
+                            if (!string.IsNullOrEmpty(title))
                             {
                                 var slug = GenerateSlug(title, publishDate);
                                 content.SetValue("blogSlug", slug, culture);
                                 _logger.LogInformation("Generated automatic slug '{Slug}' for blog {BlogId} in culture {Culture}", slug, content.Id, culture);
+                                needsResave = true;
                             }
                         }
+                    }
 
-                        // Note: Don't save again here to avoid infinite loops
-                        // The changes will be persisted with the current save operation
+                    // If we generated slugs, save the content
+                    if (needsResave)
+                    {
+                        _contentService.Save(content);
                     }
                 }
                 catch (Exception ex)
@@ -121,7 +143,17 @@ namespace LPSC.Notifications
         /// </summary>
         private void SetDocumentNameFromTitle(IContent content)
         {
-            var title = content.GetValue<string>("title");
+            // Try to get English title first, then Spanish, then generic
+            var title = content.GetValue<string>("title", "en-US");
+            if (string.IsNullOrEmpty(title))
+            {
+                title = content.GetValue<string>("title", "es-MX");
+            }
+            if (string.IsNullOrEmpty(title))
+            {
+                title = content.GetValue<string>("title");
+            }
+
             if (!string.IsNullOrEmpty(title))
             {
                 content.Name = title;
@@ -134,23 +166,37 @@ namespace LPSC.Notifications
         /// </summary>
         private void GenerateAutoSlugIfMissing(IContent content)
         {
-            var title = content.GetValue<string>("title");
             var publishDate = content.GetValue<DateTime>("publishDate");
-            
-            if (string.IsNullOrEmpty(title))
-                return;
 
             // Check if slugs are missing for any culture
             var cultures = new[] { "en-US", "es-MX" };
-            
+
             foreach (var culture in cultures)
             {
                 var existingSlug = content.GetValue<string>("blogSlug", culture);
                 if (string.IsNullOrEmpty(existingSlug))
                 {
-                    var slug = GenerateSlug(title, publishDate);
-                    content.SetValue("blogSlug", slug, culture);
-                    _logger.LogInformation("Generated automatic slug '{Slug}' for blog {BlogId} in culture {Culture}", slug, content.Id, culture);
+                    // Get title for this culture, fallback to other culture if needed
+                    var title = content.GetValue<string>("title", culture);
+                    if (string.IsNullOrEmpty(title))
+                    {
+                        // Try to get title from the other culture
+                        var otherCulture = culture == "en-US" ? "es-MX" : "en-US";
+                        title = content.GetValue<string>("title", otherCulture);
+                    }
+
+                    // If still no title, try without culture (for backward compatibility)
+                    if (string.IsNullOrEmpty(title))
+                    {
+                        title = content.GetValue<string>("title");
+                    }
+
+                    if (!string.IsNullOrEmpty(title))
+                    {
+                        var slug = GenerateSlug(title, publishDate);
+                        content.SetValue("blogSlug", slug, culture);
+                        _logger.LogInformation("Generated automatic slug '{Slug}' for blog {BlogId} in culture {Culture}", slug, content.Id, culture);
+                    }
                 }
             }
         }
