@@ -5,8 +5,8 @@ public class ContactFormEmailTemplate : IEmailTemplate
 {
     private readonly ContactFormData _data;
     private readonly IHostEnvironment _environment;
-    private string _templateContent;
-    
+    private string? _templateContent;
+
     public ContactFormEmailTemplate(ContactFormData data, IHostEnvironment environment)
     {
         _data = data;

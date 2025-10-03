@@ -14,13 +14,13 @@ public interface IEmailService
 public class EmailService : IEmailService
 {
     private readonly string _smtpServer;
-    private readonly string _smtpUsername;
-    private readonly string _smtpPassword;
+    private readonly string? _smtpUsername;
+    private readonly string? _smtpPassword;
     private readonly ILogger<EmailService> _logger;
     private readonly IEmailTemplateFactory _templateFactory;
 
     public EmailService(
-        IConfiguration configuration, 
+        IConfiguration configuration,
         ILogger<EmailService> logger,
         IEmailTemplateFactory templateFactory)
     {
@@ -37,6 +37,12 @@ public class EmailService : IEmailService
         {
             var template = _templateFactory.CreateTemplate(request.TemplateName, request.TemplateData);
             
+            if (string.IsNullOrEmpty(_smtpUsername) || string.IsNullOrEmpty(_smtpPassword))
+            {
+                _logger.LogError("SMTP credentials are not configured");
+                return false;
+            }
+
             using var smtpClient = new SmtpClient(_smtpServer)
             {
                 Port = 587,

@@ -1,0 +1,8 @@
+{
+  "name": "Blog Slug Hider",
+  "version": "1.0.0",
+  "allowPackageTelemetry": true,
+  "javascript": [
+    "~/App_Plugins/BlogSlugHider/blogslug-hider.js"
+  ]
+}
